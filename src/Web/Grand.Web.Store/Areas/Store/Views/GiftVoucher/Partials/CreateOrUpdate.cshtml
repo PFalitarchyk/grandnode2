@@ -1,0 +1,22 @@
+@model GiftVoucherModel
+@if (string.IsNullOrEmpty(Model.Id))
+{
+    <partial name="Partials/CreateOrUpdate.TabInfo" model="Model"/>
+}
+else
+{
+    <admin-tabstrip name="giftvoucher-edit-tabs">
+        <items>
+            <tabstrip-item text="@Loc["Admin.GiftVouchers.Info"]" tab-index="0">
+                <content>
+                    <partial name="Partials/CreateOrUpdate.TabInfo" model="Model"/>
+                </content>
+            </tabstrip-item>
+            <tabstrip-item text="@Loc["Admin.GiftVouchers.UsageHistory"]" tab-index="1">
+                <content>
+                    <partial name="Partials/CreateOrUpdate.TabHistory" model="Model"/>
+                </content>
+            </tabstrip-item>
+        </items>
+    </admin-tabstrip>
+}
