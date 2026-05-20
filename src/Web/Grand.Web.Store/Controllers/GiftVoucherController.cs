@@ -12,6 +12,7 @@ using Grand.Web.Common.Filters;
 using Grand.Web.Common.Security.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using System.Linq;
 
 namespace Grand.Web.Store.Controllers;
 
@@ -156,5 +157,53 @@ public class GiftVoucherController(
             model.AvailableCurrencies.Add(new SelectListItem { Text = c.Name, Value = c.CurrencyCode });
 
         return View(model);
+    }
+
+    [PermissionAuthorizeAction(PermissionActionName.Delete)]
+    [HttpPost]
+    public async Task<IActionResult> Delete(GiftVoucherDeleteModel model)
+    {
+        var giftVoucher = await giftVoucherService.GetGiftVoucherById(model.Id);
+        if (giftVoucher == null || giftVoucher.StoreId != CurrentStoreId)
+            return RedirectToAction("List");
+
+        await giftVoucherService.DeleteGiftVoucher(giftVoucher);
+        Success(translationService.GetResource("Admin.GiftVouchers.Deleted"));
+        return RedirectToAction("List");
+    }
+
+    [PermissionAuthorizeAction(PermissionActionName.Edit)]
+    [HttpPost]
+    public IActionResult GenerateCouponCode()
+    {
+        return Json(new { CouponCode = giftVoucherService.GenerateGiftVoucherCode() });
+    }
+
+    [PermissionAuthorizeAction(PermissionActionName.Preview)]
+    [HttpPost]
+    public async Task<IActionResult> UsageHistoryList(string giftVoucherId, DataSourceRequest command)
+    {
+        var giftVoucher = await giftVoucherService.GetGiftVoucherById(giftVoucherId);
+        if (giftVoucher == null || giftVoucher.StoreId != CurrentStoreId)
+            return Json(new DataSourceResult { Data = Enumerable.Empty<object>(), Total = 0 });
+
+        var currency = await currencyService.GetCurrencyByCode(giftVoucher.CurrencyCode)
+            ?? await currencyService.GetPrimaryStoreCurrency();
+
+        var items = giftVoucher.GiftVoucherUsageHistory
+            .OrderByDescending(h => h.CreatedOnUtc)
+            .Select(h => new GiftVoucherModel.GiftVoucherUsageHistoryModel {
+                Id = h.Id,
+                OrderId = h.UsedWithOrderId,
+                UsedValue = priceFormatter.FormatPrice(h.UsedValue, currency),
+                CreatedOn = dateTimeService.ConvertToUserTime(h.CreatedOnUtc, DateTimeKind.Utc)
+            })
+            .ToList();
+
+        var paged = items
+            .Skip((command.Page - 1) * command.PageSize)
+            .Take(command.PageSize);
+
+        return Json(new DataSourceResult { Data = paged, Total = items.Count });
     }
 }

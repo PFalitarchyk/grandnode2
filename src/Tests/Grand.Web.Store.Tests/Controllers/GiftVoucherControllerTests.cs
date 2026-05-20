@@ -260,4 +260,87 @@ public class GiftVoucherControllerTests
         Assert.IsNotNull(redirect);
         Assert.AreEqual("List", redirect.ActionName);
     }
+
+    [TestMethod]
+    public async Task Delete_WrongStore_RedirectsToList()
+    {
+        var voucher = new GiftVoucher { Id = "v1", StoreId = OtherStoreId };
+        _giftVoucherServiceMock.Setup(s => s.GetGiftVoucherById("v1")).ReturnsAsync(voucher);
+
+        var result = await _controller.Delete(new GiftVoucherDeleteModel("v1"));
+
+        var redirect = result as RedirectToActionResult;
+        Assert.IsNotNull(redirect);
+        Assert.AreEqual("List", redirect.ActionName);
+        _giftVoucherServiceMock.Verify(s => s.DeleteGiftVoucher(It.IsAny<GiftVoucher>()), Times.Never);
+    }
+
+    [TestMethod]
+    public async Task Delete_ValidVoucher_DeletesAndRedirects()
+    {
+        var voucher = new GiftVoucher { Id = "v1", StoreId = CurrentStoreId };
+        _giftVoucherServiceMock.Setup(s => s.GetGiftVoucherById("v1")).ReturnsAsync(voucher);
+        _giftVoucherServiceMock.Setup(s => s.DeleteGiftVoucher(voucher)).Returns(Task.CompletedTask);
+
+        var result = await _controller.Delete(new GiftVoucherDeleteModel("v1"));
+
+        _giftVoucherServiceMock.Verify(s => s.DeleteGiftVoucher(voucher), Times.Once);
+        var redirect = result as RedirectToActionResult;
+        Assert.IsNotNull(redirect);
+        Assert.AreEqual("List", redirect.ActionName);
+    }
+
+    [TestMethod]
+    public void GenerateCouponCode_ReturnsCode()
+    {
+        _giftVoucherServiceMock.Setup(s => s.GenerateGiftVoucherCode()).Returns("GV-ABC123");
+
+        var result = _controller.GenerateCouponCode();
+
+        var json = result as JsonResult;
+        Assert.IsNotNull(json);
+        var value = json.Value;
+        var code = value?.GetType().GetProperty("CouponCode")?.GetValue(value) as string;
+        Assert.AreEqual("GV-ABC123", code);
+    }
+
+    [TestMethod]
+    public async Task UsageHistoryList_WrongStore_ReturnsEmptyResult()
+    {
+        var voucher = new GiftVoucher { Id = "v1", StoreId = OtherStoreId };
+        _giftVoucherServiceMock.Setup(s => s.GetGiftVoucherById("v1")).ReturnsAsync(voucher);
+
+        var result = await _controller.UsageHistoryList("v1", new DataSourceRequest { Page = 1, PageSize = 10 });
+
+        var json = result as JsonResult;
+        Assert.IsNotNull(json);
+        var data = json.Value as DataSourceResult;
+        Assert.IsNotNull(data);
+        Assert.AreEqual(0, data.Total);
+    }
+
+    [TestMethod]
+    public async Task UsageHistoryList_ValidVoucher_ReturnsPaged()
+    {
+        var history = new GiftVoucherUsageHistory {
+            Id = "h1",
+            UsedWithOrderId = "order1",
+            UsedValue = 5.0,
+            CreatedOnUtc = DateTime.UtcNow
+        };
+        var voucher = new GiftVoucher { Id = "v1", StoreId = CurrentStoreId, CurrencyCode = "USD" };
+        voucher.GiftVoucherUsageHistory.Add(history);
+        _giftVoucherServiceMock.Setup(s => s.GetGiftVoucherById("v1")).ReturnsAsync(voucher);
+        var currency = new Currency { CurrencyCode = "USD" };
+        _currencyServiceMock.Setup(s => s.GetCurrencyByCode("USD")).ReturnsAsync(currency);
+        _priceFormatterMock.Setup(p => p.FormatPrice(5.0, currency)).Returns("$5.00");
+
+        var result = await _controller.UsageHistoryList("v1", new DataSourceRequest { Page = 1, PageSize = 10 });
+
+        var json = result as JsonResult;
+        Assert.IsNotNull(json);
+        var data = json.Value as DataSourceResult;
+        Assert.IsNotNull(data);
+        Assert.AreEqual(1, data.Total);
+    }
 }
