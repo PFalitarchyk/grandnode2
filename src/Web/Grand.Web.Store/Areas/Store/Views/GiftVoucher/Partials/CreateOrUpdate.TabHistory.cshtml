@@ -32,7 +32,7 @@
                 field: "OrderId",
                 title: "@Loc["Admin.GiftVouchers.History.Order"]",
                 width: 200,
-                template: '<a href="@Url.Action("Edit", "Order", new { area = Constants.AreaStore })/#=OrderId#" class="k-button"><span class="k-icon k-i-eye"></span>&nbsp;@Loc["Admin.Common.View"] #=OrderId#</a>'
+                template: '<a href="@Url.Action("Edit", "Order", new { area = Constants.AreaStore })/#=OrderId#" class="k-button"><span class="k-icon k-i-eye"></span>&nbsp;@Loc["Admin.Common.View"] #=OrderNumber#</a>'
             }, {
                 field: "UsedValue",
                 title: "@Loc["Admin.GiftVouchers.History.UsedValue"]",
