@@ -103,4 +103,58 @@ public class GiftVoucherController(
             model.AvailableCurrencies.Add(new SelectListItem { Text = currency.Name, Value = currency.CurrencyCode });
         return View(model);
     }
+
+    [PermissionAuthorizeAction(PermissionActionName.Preview)]
+    public async Task<IActionResult> Edit(string id)
+    {
+        var giftVoucher = await giftVoucherService.GetGiftVoucherById(id);
+        if (giftVoucher == null || giftVoucher.StoreId != CurrentStoreId)
+            return RedirectToAction("List");
+
+        var model = giftVoucher.ToModel(dateTimeService);
+        var currency = await currencyService.GetCurrencyByCode(giftVoucher.CurrencyCode)
+            ?? await currencyService.GetPrimaryStoreCurrency();
+        model.RemainingAmountStr = priceFormatter.FormatPrice(giftVoucher.GetGiftVoucherRemainingAmount(), currency);
+        model.AmountStr = priceFormatter.FormatPrice(giftVoucher.Amount, currency);
+        model.CreatedOn = dateTimeService.ConvertToUserTime(giftVoucher.CreatedOnUtc, DateTimeKind.Utc);
+
+        foreach (var c in await currencyService.GetAllCurrencies())
+            model.AvailableCurrencies.Add(new SelectListItem { Text = c.Name, Value = c.CurrencyCode });
+
+        return View(model);
+    }
+
+    [PermissionAuthorizeAction(PermissionActionName.Edit)]
+    [HttpPost]
+    [ArgumentNameFilter(KeyName = "save-continue", Argument = "continueEditing")]
+    public async Task<IActionResult> Edit(GiftVoucherModel model, bool continueEditing)
+    {
+        var giftVoucher = await giftVoucherService.GetGiftVoucherById(model.Id);
+        if (giftVoucher == null || giftVoucher.StoreId != CurrentStoreId)
+            return RedirectToAction("List");
+
+        if (ModelState.IsValid)
+        {
+            giftVoucher = model.ToEntity(giftVoucher, dateTimeService);
+            giftVoucher.StoreId = CurrentStoreId;
+            await giftVoucherService.UpdateGiftVoucher(giftVoucher);
+            Success(translationService.GetResource("Admin.GiftVouchers.Updated"));
+            if (continueEditing)
+            {
+                await SaveSelectedTabIndex();
+                return RedirectToAction("Edit", new { id = giftVoucher.Id });
+            }
+            return RedirectToAction("List");
+        }
+
+        var curr = await currencyService.GetCurrencyByCode(giftVoucher.CurrencyCode)
+            ?? await currencyService.GetPrimaryStoreCurrency();
+        model.RemainingAmountStr = priceFormatter.FormatPrice(giftVoucher.GetGiftVoucherRemainingAmount(), curr);
+        model.AmountStr = priceFormatter.FormatPrice(giftVoucher.Amount, curr);
+
+        foreach (var c in await currencyService.GetAllCurrencies())
+            model.AvailableCurrencies.Add(new SelectListItem { Text = c.Name, Value = c.CurrencyCode });
+
+        return View(model);
+    }
 }

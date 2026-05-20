@@ -180,4 +180,84 @@ public class GiftVoucherControllerTests
         Assert.IsInstanceOfType<ViewResult>(result);
         _giftVoucherServiceMock.Verify(s => s.InsertGiftVoucher(It.IsAny<GiftVoucher>()), Times.Never);
     }
+
+    [TestMethod]
+    public async Task Edit_Get_WrongStore_RedirectsToList()
+    {
+        var voucher = new GiftVoucher { Id = "v1", StoreId = OtherStoreId };
+        _giftVoucherServiceMock.Setup(s => s.GetGiftVoucherById("v1")).ReturnsAsync(voucher);
+
+        var result = await _controller.Edit("v1");
+
+        var redirect = result as RedirectToActionResult;
+        Assert.IsNotNull(redirect);
+        Assert.AreEqual("List", redirect.ActionName);
+    }
+
+    [TestMethod]
+    public async Task Edit_Get_NotFound_RedirectsToList()
+    {
+        _giftVoucherServiceMock.Setup(s => s.GetGiftVoucherById("missing")).ReturnsAsync((GiftVoucher)null);
+
+        var result = await _controller.Edit("missing");
+
+        var redirect = result as RedirectToActionResult;
+        Assert.IsNotNull(redirect);
+        Assert.AreEqual("List", redirect.ActionName);
+    }
+
+    [TestMethod]
+    public async Task Edit_Get_ValidVoucher_ReturnsView()
+    {
+        var voucher = new GiftVoucher {
+            Id = "v1", StoreId = CurrentStoreId,
+            Amount = 25, CurrencyCode = "USD",
+            CreatedOnUtc = DateTime.UtcNow
+        };
+        _giftVoucherServiceMock.Setup(s => s.GetGiftVoucherById("v1")).ReturnsAsync(voucher);
+        var currency = new Currency { CurrencyCode = "USD" };
+        _currencyServiceMock.Setup(s => s.GetCurrencyByCode("USD")).ReturnsAsync(currency);
+        _currencyServiceMock.Setup(s => s.GetAllCurrencies(false, "")).ReturnsAsync(new List<Currency> { currency });
+        _priceFormatterMock.Setup(p => p.FormatPrice(It.IsAny<double>(), currency)).Returns("$25.00");
+
+        var result = await _controller.Edit("v1");
+
+        var view = result as ViewResult;
+        Assert.IsNotNull(view);
+        var model = view.Model as GiftVoucherModel;
+        Assert.IsNotNull(model);
+        Assert.AreEqual("v1", model.Id);
+    }
+
+    [TestMethod]
+    public async Task Edit_Post_WrongStore_RedirectsToList()
+    {
+        var voucher = new GiftVoucher { Id = "v1", StoreId = OtherStoreId };
+        _giftVoucherServiceMock.Setup(s => s.GetGiftVoucherById("v1")).ReturnsAsync(voucher);
+
+        var result = await _controller.Edit(new GiftVoucherModel { Id = "v1" }, false);
+
+        var redirect = result as RedirectToActionResult;
+        Assert.IsNotNull(redirect);
+        Assert.AreEqual("List", redirect.ActionName);
+        _giftVoucherServiceMock.Verify(s => s.UpdateGiftVoucher(It.IsAny<GiftVoucher>()), Times.Never);
+    }
+
+    [TestMethod]
+    public async Task Edit_Post_ValidModel_UpdatesAndRedirects()
+    {
+        var voucher = new GiftVoucher { Id = "v1", StoreId = CurrentStoreId, CurrencyCode = "USD" };
+        _giftVoucherServiceMock.Setup(s => s.GetGiftVoucherById("v1")).ReturnsAsync(voucher);
+        _giftVoucherServiceMock.Setup(s => s.UpdateGiftVoucher(It.IsAny<GiftVoucher>())).Returns(Task.CompletedTask);
+        _currencyServiceMock.Setup(s => s.GetAllCurrencies(false, "")).ReturnsAsync(new List<Currency>());
+        var currency = new Currency { CurrencyCode = "USD" };
+        _currencyServiceMock.Setup(s => s.GetCurrencyByCode("USD")).ReturnsAsync(currency);
+
+        var result = await _controller.Edit(new GiftVoucherModel { Id = "v1", CurrencyCode = "USD" }, false);
+
+        _giftVoucherServiceMock.Verify(s => s.UpdateGiftVoucher(It.Is<GiftVoucher>(v => v.StoreId == CurrentStoreId)), Times.Once);
+        var redirect = result as RedirectToActionResult;
+        Assert.IsNotNull(redirect);
+        Assert.AreEqual("List", redirect.ActionName);
+    }
 }
