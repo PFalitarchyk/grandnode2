@@ -29,6 +29,7 @@ public class GiftVoucherController(
 
     public IActionResult Index() => RedirectToAction("List");
 
+    [PermissionAuthorizeAction(PermissionActionName.List)]
     public IActionResult List()
     {
         var model = new GiftVoucherListModel();
