@@ -82,9 +82,9 @@ public class GiftVoucherControllerTests
     }
 
     [TestMethod]
-    public async Task List_ReturnsView()
+    public void List_ReturnsView()
     {
-        var result = await _controller.List();
+        var result = _controller.List();
         Assert.IsInstanceOfType<ViewResult>(result);
     }
 
@@ -98,7 +98,15 @@ public class GiftVoucherControllerTests
         }, 0, int.MaxValue);
 
         _giftVoucherServiceMock
-            .Setup(s => s.GetAllGiftVouchers(null, null, null, null, null, null, 0, int.MaxValue))
+            .Setup(s => s.GetAllGiftVouchers(
+                It.IsAny<string>(),
+                null,
+                null,
+                null,
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<int>(),
+                It.IsAny<int>()))
             .ReturnsAsync(vouchers);
 
         var currency = new Currency { CurrencyCode = "USD" };

@@ -28,7 +28,7 @@ public class GiftVoucherController(
 
     public IActionResult Index() => RedirectToAction("List");
 
-    public async Task<IActionResult> List()
+    public IActionResult List()
     {
         var model = new GiftVoucherListModel();
         model.ActivatedList.Add(new SelectListItem { Value = "", Text = translationService.GetResource("Admin.GiftVouchers.List.Activated.All") });
