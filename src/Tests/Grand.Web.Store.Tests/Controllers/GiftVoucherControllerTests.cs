@@ -126,4 +126,58 @@ public class GiftVoucherControllerTests
         Assert.IsNotNull(items);
         Assert.AreEqual("v1", items[0].Id);
     }
+
+    [TestMethod]
+    public async Task Create_Get_ReturnsViewWithCurrencies()
+    {
+        _currencyServiceMock
+            .Setup(s => s.GetAllCurrencies(false, ""))
+            .ReturnsAsync(new List<Currency> { new() { Name = "US Dollar", CurrencyCode = "USD" } });
+
+        var result = await _controller.Create();
+
+        var view = result as ViewResult;
+        Assert.IsNotNull(view);
+        var model = view.Model as GiftVoucherModel;
+        Assert.IsNotNull(model);
+        Assert.AreEqual(1, model.AvailableCurrencies.Count);
+        Assert.AreEqual("USD", model.AvailableCurrencies[0].Value);
+    }
+
+    [TestMethod]
+    public async Task Create_Post_ValidModel_SetsStoreIdAndInserts()
+    {
+        var model = new GiftVoucherModel {
+            Amount = 50,
+            CurrencyCode = "USD",
+            Code = "TEST123",
+            GiftVoucherTypeId = 0
+        };
+        GiftVoucher captured = null;
+        _giftVoucherServiceMock
+            .Setup(s => s.InsertGiftVoucher(It.IsAny<GiftVoucher>()))
+            .Callback<GiftVoucher>(v => captured = v)
+            .Returns(Task.CompletedTask);
+        _currencyServiceMock.Setup(s => s.GetAllCurrencies(false, "")).ReturnsAsync(new List<Currency>());
+
+        var result = await _controller.Create(model, false);
+
+        Assert.IsNotNull(captured);
+        Assert.AreEqual(CurrentStoreId, captured.StoreId);
+        var redirect = result as RedirectToActionResult;
+        Assert.IsNotNull(redirect);
+        Assert.AreEqual("List", redirect.ActionName);
+    }
+
+    [TestMethod]
+    public async Task Create_Post_InvalidModel_ReturnsView()
+    {
+        _controller.ModelState.AddModelError("Amount", "Required");
+        _currencyServiceMock.Setup(s => s.GetAllCurrencies(false, "")).ReturnsAsync(new List<Currency>());
+
+        var result = await _controller.Create(new GiftVoucherModel(), false);
+
+        Assert.IsInstanceOfType<ViewResult>(result);
+        _giftVoucherServiceMock.Verify(s => s.InsertGiftVoucher(It.IsAny<GiftVoucher>()), Times.Never);
+    }
 }

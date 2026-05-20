@@ -73,4 +73,34 @@ public class GiftVoucherController(
 
         return Json(new DataSourceResult { Data = items, Total = storeVouchers.Count });
     }
+
+    [PermissionAuthorizeAction(PermissionActionName.Create)]
+    public async Task<IActionResult> Create()
+    {
+        var model = new GiftVoucherModel();
+        foreach (var currency in await currencyService.GetAllCurrencies())
+            model.AvailableCurrencies.Add(new SelectListItem { Text = currency.Name, Value = currency.CurrencyCode });
+        return View(model);
+    }
+
+    [PermissionAuthorizeAction(PermissionActionName.Create)]
+    [HttpPost]
+    [ArgumentNameFilter(KeyName = "save-continue", Argument = "continueEditing")]
+    public async Task<IActionResult> Create(GiftVoucherModel model, bool continueEditing)
+    {
+        if (ModelState.IsValid)
+        {
+            var giftVoucher = model.ToEntity(dateTimeService);
+            giftVoucher.StoreId = CurrentStoreId;
+            await giftVoucherService.InsertGiftVoucher(giftVoucher);
+            Success(translationService.GetResource("Admin.GiftVouchers.Added"));
+            return continueEditing
+                ? RedirectToAction("Edit", new { id = giftVoucher.Id })
+                : RedirectToAction("List");
+        }
+
+        foreach (var currency in await currencyService.GetAllCurrencies())
+            model.AvailableCurrencies.Add(new SelectListItem { Text = currency.Name, Value = currency.CurrencyCode });
+        return View(model);
+    }
 }
