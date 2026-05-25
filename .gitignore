@@ -340,6 +340,10 @@ ASALocalRun/
 healthchecksdb
 
 #######################
+## Claude Code
+.claude/settings.local.json
+
+#######################
 ## Grandnode specific
 ###########
 glob:*.user
